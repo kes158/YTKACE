@@ -1343,25 +1343,16 @@ static NSArray<UIAction *> *YTKACEMenuActionsForRows(UIViewController *sheet, NS
         if (titleFont != nil) objc_setAssociatedObject(item, YTKACEActionFontAssociation, titleFont, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (dividerBefore > 0.0) objc_setAssociatedObject(item, YTKACEActionDividerAssociation, @(dividerBefore), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         dividerBefore = 0.0;
-        // Player overlay rows can keep a white foreground even when their traits are light.
-        // Use explicit disabled state and foreground alpha in light mode so those active
-        // rows retain the native label and icon contrast on our glass surface.
-        CGFloat strength = 1.0;
-        if ([row isKindOfClass:UIControl.class] && ![(UIControl *)row isEnabled]) {
-            strength = 0.3;
-        } else {
-            UIColor *resolvedTitleColor = [titleColor resolvedColorWithTraitCollection:row.traitCollection];
-            CGFloat titleWhite = 1.0, titleAlpha = 1.0;
-            if ([resolvedTitleColor getWhite:&titleWhite alpha:&titleAlpha]) {
-                strength = titleAlpha;
-                // Preserve YouTube's gray disabled styling on dark surfaces.
-                if (row.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-                    strength *= titleWhite;
-                }
+        // A grayed-out row (Stable volume when it can't be used): keep YouTube's dimming.
+        // A title's strength is how far it stands from the background: white in dark mode,
+        // black in light mode, so a normal light-mode title isn't taken for a dimmed one.
+        CGFloat titleWhite = 1.0, titleAlpha = 1.0;
+        if (titleColor != nil && [titleColor getWhite:&titleWhite alpha:&titleAlpha]) {
+            BOOL light = row.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight;
+            CGFloat strength = (light ? 1.0 - titleWhite : titleWhite) * titleAlpha;
+            if (strength < 0.7) {
+                objc_setAssociatedObject(item, YTKACEActionDimAssociation, @(MAX(0.3, strength)), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
-        }
-        if (strength < 0.7) {
-            objc_setAssociatedObject(item, YTKACEActionDimAssociation, @(MAX(0.3, strength)), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         if (iconX >= 0.0) objc_setAssociatedObject(item, YTKACEActionIconXAssociation, @(iconX), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (titleX >= 0.0) objc_setAssociatedObject(item, YTKACEActionTitleXAssociation, @(titleX), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
